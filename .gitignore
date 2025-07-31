@@ -9,4 +9,4 @@
 *.bmp
 *.tiff
 *.tif
-*.pth
+models/
