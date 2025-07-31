@@ -100,10 +100,10 @@ def get_transforms(roi_size, aug_policy_id=0):
     ])
     return train_transform, val_transform
 
-def create_data_dicts(data_path, rank, Config):
-    images_dir = os.path.join(data_path, Config.IMAGES_TR_SUBDIR)
-    labels_dir = os.path.join(data_path, Config.LABELS_TR_SUBDIR)
-    image_files = sorted(glob.glob(os.path.join(images_dir, "*.nii.gz")))
+def create_data_dicts(data_path, rank):
+    images_dir = os.path.join(data_path, "imagesTr")
+    labels_dir = os.path.join(data_path, "labelsTr")
+    image_files = sorted(glob.glob(os.path.join(images_dir, "*_T1post.nii.gz")))
     if rank == 0: print(f"Found {len(image_files)} images in {images_dir}")
 
     data_dicts = []

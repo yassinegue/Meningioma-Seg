@@ -10,3 +10,4 @@
 *.tiff
 *.tif
 models/
+mock_*/

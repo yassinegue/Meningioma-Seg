@@ -26,10 +26,10 @@ From: nvidia/cuda:12.1.1-devel-ubuntu22.04
     # Make python3.12 the default
     update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 1
 
-    # Create app directory
+    # Create app directory, which will be our working directory
     mkdir -p /app
     
-    # Install Python dependencies from the copied requirements file
+    # Install Python dependencies. requirements.txt will be copied to /app/
     python3 -m pip install --no-cache-dir -r /app/requirements.txt
 
     # Clean up APT cache
@@ -40,7 +40,7 @@ From: nvidia/cuda:12.1.1-devel-ubuntu22.04
     #!/bin/bash
     set -e
 
-    # Ensure we run from the app directory so python can find modules
+    # ALWAYS run from the app directory so python can find modules
     cd /app
 
     # --- Script Selection Logic ---
@@ -56,21 +56,21 @@ From: nvidia/cuda:12.1.1-devel-ubuntu22.04
     done
     # --- Execution ---
     if [ "$MODE" == "single" ]; then
-        exec python3 -m inference.inference "$@"
+        exec python3 -m inference.inference --models_dir /app/models "$@"
 
     elif [ "$MODE" == "batch" ]; then
         NGPUS=${NGPUS:-1}
         if [ "$NGPUS" -gt 1 ]; then
             PORT=$(( ((RANDOM<<15)|RANDOM) % 49152 + 10000 ))
-            exec torchrun --nproc_per_node=${NGPUS} --master_port=${PORT} -m inference.multi_inference "$@"
+            exec torchrun --nproc_per_node=${NGPUS} --master_port=${PORT} -m inference.multi_inference --models_dir /app/models "$@"
         else
-            exec python3 -m inference.multi_inference "$@"
+            exec python3 -m inference.multi_inference --models_dir /app/models "$@"
         fi
     fi
 
 %files
-    requirements.txt           /app/requirements.txt
-    models/                    /app/models/
-    inference/                 /app/inference/
-    preprocessing/             /app/preprocessing/
-    common/                    /app/common/
+    requirements.txt           /app/
+    models/                    /app/
+    inference/                 /app/
+    preprocessing/             /app/
+    common/                    /app/

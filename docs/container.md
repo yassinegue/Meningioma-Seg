@@ -35,6 +35,12 @@ apptainer run --nv \
     --output_dir /outputs
 ```
 
+**Output Files:**
+For each input file, the script generates three segmentation files in the output directory:
+- `segmentation_th-low.nii.gz`: More inclusive segmentation (lower confidence threshold)
+- `segmentation_th-mean.nii.gz`: Mean prediction segmentation
+- `segmentation_th-high.nii.gz`: More conservative segmentation (higher confidence threshold)
+
 ### Use Case B: Batch Inference (Multi-GPU)
 
 To process a whole directory of NIfTI files, use the `--input_dir` argument. The container will automatically use `torchrun` for multi-GPU execution if you set the `NGPUS` environment variable directly in the run command.
@@ -48,6 +54,19 @@ NGPUS=2 apptainer run --nv \
     --output_dir /outputs
 ```
 *You can set `NGPUS` to the number of GPUs you want to use for the batch processing.*
+
+**Output Structure:**
+For batch processing, each case gets its own subdirectory in the output directory:
+```
+output_dir/
+├── accession_1/
+│   ├── T1post_preprocessed.nii.gz  # Preprocessed file
+│   ├── segmentation_th-low.nii.gz           # Low confidence segmentation
+│   ├── segmentation_th-mean.nii.gz         # Mean prediction segmentation
+│   └── segmentation_th-high.nii.gz             # High confidence segmentation
+├── accession_2/
+│   └── ...
+```
 
 ---
 **Optional Arguments:**

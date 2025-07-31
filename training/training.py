@@ -45,9 +45,7 @@ from common.utils import setup_distributed, cleanup_distributed, is_main_process
 class Config:
     # --- Shared Parameters ---
     DATA_DIR = "/working/rauschecker1/yguennoun/git_folder/mock_preprocessed"
-    OUTPUT_DIR = "/working/rauschecker1/yguennoun/git_folder/mock_output"
-    IMAGES_TR_SUBDIR = "images"
-    LABELS_TR_SUBDIR = "labels"
+    SAVE_DIR = "/working/rauschecker1/yguennoun/git_folder/mock_output"
     NUM_FOLDS = 5
     NUM_WORKERS = 8
 
@@ -110,9 +108,9 @@ def parse_args():
         help="Path to preprocessed data.",
     )
     parser.add_argument(
-        "--output_dir",
+        "--save_dir",
         type=str,
-        default=Config.OUTPUT_DIR,
+        default=Config.SAVE_DIR,
         help="Path to save models and logs.",
     )
     parser.add_argument(
@@ -143,10 +141,10 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
     """argument typing + doc strings qui expliquent ce que fait la fonction"""
     # Determine save directory based on mode
     if args.mode == "ensemble":
-        save_dir = os.path.join(args.output_dir, f"ensemble_fold_{args.fold}")
+        save_dir = os.path.join(args.save_dir, f"ensemble_fold_{args.fold}")
         run_name = f"Ensemble Fold {args.fold}"
     else:
-        save_dir = os.path.join(args.output_dir, f"fold_{args.fold}")
+        save_dir = os.path.join(args.save_dir, f"fold_{args.fold}")
         run_name = f"Fold {args.fold}"
 
     if is_main_process(rank):
@@ -391,7 +389,7 @@ def main():
     # --- Update Config from args ---
     Config.MAX_EPOCHS = args.epochs
     Config.DATA_DIR = args.data_dir
-    Config.OUTPUT_DIR = args.output_dir
+    Config.SAVE_DIR = args.save_dir
     Config.AUG_POLICY_ID = args.aug_policy
     Config.TARGET_FOLD = args.fold  # Simplified: fold is the target fold
 
@@ -419,7 +417,7 @@ def main():
         )
         print(f"Arguments: {vars(args)}")
 
-    data_dicts = create_data_dicts(args.data_dir, rank, Config)
+    data_dicts = create_data_dicts(args.data_dir, rank)
     # Use args.fold as the teacher_id for fold creation
     folds = create_folds(
         data_dicts,

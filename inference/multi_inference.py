@@ -74,8 +74,7 @@ def run_distributed_pipeline(
         tasks = []
         for row in data_rows:
             # Define a unique path for the preprocessed file inside the case's output folder
-            base_name = os.path.basename(row["image"]).replace(".nii.gz", "")
-            preproc_path = os.path.join(row["out_dir"], f"{base_name}_preprocessed.nii.gz")
+            preproc_path = os.path.join(row["out_dir"], "T1post_preprocessed.nii.gz")
             if not os.path.exists(preproc_path):
                 # Arguments for starmap must be in a tuple
                 tasks.append(
@@ -117,8 +116,7 @@ def run_distributed_pipeline(
     # Step 2: Create data dicts for the dataloader. All processes do this.
     data_dicts = []
     for row in data_rows:
-        base_name = os.path.basename(row["image"]).replace(".nii.gz", "")
-        preproc_path = os.path.join(row["out_dir"], f"{base_name}_preprocessed.nii.gz")
+        preproc_path = os.path.join(row["out_dir"], "T1post_preprocessed.nii.gz")
         if not os.path.exists(preproc_path):
             raise FileNotFoundError(f"[Rank {rank}] Preprocessed file missing after sync: {preproc_path}. This indicates a failure on the main process.")
 
@@ -138,7 +136,7 @@ def run_distributed_pipeline(
 
     # Step 3: Create Dataset and DataLoader for this rank
     if is_main_process(rank):
-        print("\n2. Preparing for inference...")
+        print("\n2. Loading data...")
     transforms = get_preprocessed_transforms(ROI_SIZE)
     dataset = Dataset(data=data_dicts, transform=transforms)
     sampler = (
@@ -189,7 +187,7 @@ def run_distributed_pipeline(
         model.eval()
         models.append(model)
     if is_main_process(rank):
-        print(f"--- Loaded {len(models)} models. ---")
+        print(f"Loaded {len(models)} models.")
 
     # Step 5: Run Inference
     if is_main_process(rank):
@@ -232,7 +230,7 @@ def run_distributed_pipeline(
 
             # Less verbose saving loop
             for label, seg_arr in seg_map.items():
-                out_path = os.path.join(out_dir, f"{accession}_seg_{label}.nii.gz")
+                out_path = os.path.join(out_dir, f"segmentation_th-{label}.nii.gz")
                 resample_and_save(seg_arr, original_file_path, output_affine, out_path)
                 
                 # --- Uncertainty Decomposition Plotting ---
