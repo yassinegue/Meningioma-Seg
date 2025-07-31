@@ -1,0 +1,12 @@
+*.sif
+*.nii.gz
+*.nii
+*.csv
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.tiff
+*.tif
+*.pth

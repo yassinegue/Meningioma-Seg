@@ -1,0 +1,76 @@
+Bootstrap: docker
+From: nvidia/cuda:12.1.1-devel-ubuntu22.04
+
+%post
+    # Basic setup
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        build-essential \
+        software-properties-common \
+        git
+
+    # Add deadsnakes PPA and install Python 3.12
+    add-apt-repository -y ppa:deadsnakes/ppa
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        python3.12 \
+        python3.12-dev \
+        curl
+    
+    # Install pip for Python 3.12
+    curl -sS https://bootstrap.pypa.io/get-pip.py -o get-pip.py
+    python3.12 get-pip.py
+    rm get-pip.py
+
+    # Make python3.12 the default
+    update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 1
+
+    # Create app directory
+    mkdir -p /app
+    
+    # Install Python dependencies from the copied requirements file
+    python3 -m pip install --no-cache-dir -r /app/requirements.txt
+
+    # Clean up APT cache
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+%runscript
+    #!/bin/bash
+    set -e
+
+    # Ensure we run from the app directory so python can find modules
+    cd /app
+
+    # --- Script Selection Logic ---
+    MODE=""
+    for arg in "$@"; do
+        if [[ "$arg" == --input_file* ]]; then
+            MODE="single"
+            break
+        elif [[ "$arg" == --input_dir* ]]; then
+            MODE="batch"
+            break
+        fi
+    done
+    # --- Execution ---
+    if [ "$MODE" == "single" ]; then
+        exec python3 -m inference.inference "$@"
+
+    elif [ "$MODE" == "batch" ]; then
+        NGPUS=${NGPUS:-1}
+        if [ "$NGPUS" -gt 1 ]; then
+            PORT=$(( ((RANDOM<<15)|RANDOM) % 49152 + 10000 ))
+            exec torchrun --nproc_per_node=${NGPUS} --master_port=${PORT} -m inference.multi_inference "$@"
+        else
+            exec python3 -m inference.multi_inference "$@"
+        fi
+    fi
+
+%files
+    requirements.txt           /app/requirements.txt
+    models/                    /app/models/
+    inference/                 /app/inference/
+    preprocessing/             /app/preprocessing/
+    common/                    /app/common/
