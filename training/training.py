@@ -36,20 +36,29 @@ from monai.metrics import DiceMetric
 from monai.inferers import sliding_window_inference
 
 from training.utils_training import (
-    set_seed, get_transforms, create_data_dicts, create_folds, create_dataloaders,
-    plot_training_curves, save_checkpoint, CreateAttentionMaskForKLd, EDL_DiceLoss, EDL_KLDivLoss
+    set_seed,
+    get_transforms,
+    create_data_dicts,
+    create_folds,
+    create_dataloaders,
+    plot_training_curves,
+    save_checkpoint,
+    CreateAttentionMaskForKLd,
+    EDL_DiceLoss,
+    EDL_KLDivLoss,
 )
 from common.utils import setup_distributed, cleanup_distributed, is_main_process
 
-# --- Configuration ---
+
+#  Configuration
 class Config:
-    # --- Shared Parameters ---
+    # Shared Parameters
     DATA_DIR = "/working/rauschecker1/yguennoun/git_folder/mock_preprocessed"
     SAVE_DIR = "/working/rauschecker1/yguennoun/git_folder/mock_output"
     NUM_FOLDS = 5
     NUM_WORKERS = 8
 
-    # --- Training ---
+    # Training
     MAX_EPOCHS = 300
     BATCH_SIZE_PER_GPU = 1
     ACCUMULATION_STEPS = 4
@@ -59,29 +68,29 @@ class Config:
     EARLY_STOPPING_PATIENCE = 50
     SEED = 42
 
-    # --- Scheduler ---
+    # Scheduler
     WARMUP_EPOCHS = 10
 
-    # --- Loss Functions ---
+    # Loss Functions
     KL_ANNEAL_EPOCHS = 100.0
     KL_LAMBDA = 1.0 / 500.0
     EPSILON = 1e-8
 
-    # --- Model ---
+    # Model
     ROI_SIZE = [296, 296, 128]
 
-    # --- Single Model Specific ---
+    # Single Model Specific
     TARGET_FOLD = 1
     AUGMENTATION_FACTOR = 4
     LEARNING_RATE = 2e-5
     WEIGHT_DECAY = 5e-4
     AUG_POLICY_ID = 0
 
-    # --- Ensemble Specific (can be overridden by args) ---
+    # Ensemble Specific (can be overridden by args)
     BOOTSTRAP_SAMPLE = False
 
 
-# --- Argument Parser ---
+# Argument Parser
 def parse_args():
     parser = argparse.ArgumentParser(description="Train meningioma segmentation model")
     parser.add_argument(
@@ -137,8 +146,23 @@ def parse_args():
 
 
 # === Training ===
-def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path, Config, args):
-    """argument typing + doc strings qui expliquent ce que fait la fonction"""
+def train_fold(
+    model, device, rank, world_size, local_rank, loaders, resume_path, Config, args
+):
+    """
+    Main function for training a model for a given fold.
+
+    Args:
+        model: torch.nn.Module
+        device: torch.device
+        rank: int, rank of the process in the distributed training
+        world_size: int, total number of processes in the distributed training
+        local_rank: int, rank of the process on the current node, helps for an error message
+        loaders: tuple of DataLoader, train and validation loaders
+        resume_path: str, path to the checkpoint to resume from
+        Config: Config, configuration object
+        args: argparse.Namespace, command line arguments
+    """
     # Determine save directory based on mode
     if args.mode == "ensemble":
         save_dir = os.path.join(args.save_dir, f"ensemble_fold_{args.fold}")
@@ -162,6 +186,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
         model.parameters(), lr=Config.LEARNING_RATE, weight_decay=Config.WEIGHT_DECAY
     )
 
+    # Warmup epochs, then main scheduler
     warmup_scheduler = LinearLR(
         optimizer, start_factor=0.01, total_iters=Config.WARMUP_EPOCHS
     )
@@ -173,8 +198,10 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
         schedulers=[warmup_scheduler, main_scheduler],
         milestones=[Config.WARMUP_EPOCHS],
     )
+    # Gradient scaler for mixed precision training
     scaler = torch.amp.GradScaler(device="cuda")
 
+    # Initialize best metric, best metric epoch, start epoch, patience counter and the dice metrics
     best_metric, best_metric_epoch, start_epoch, patience_counter = -1, -1, 0, 0
     history = {
         k: []
@@ -212,9 +239,10 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
             if history["train_loss"]:
                 plot_training_curves(save_dir, history, start_epoch - 1, Config)
         del checkpoint
-        if world_size > 1: dist.barrier(device_ids=[local_rank])
+        if world_size > 1:
+            dist.barrier(device_ids=[local_rank])
 
-    # --- Training Loop ---
+    # Training Loop
     if is_main_process(rank):
         print(f"Starting training for {run_name} from epoch {start_epoch + 1}...")
     optimizer.zero_grad(set_to_none=True)
@@ -237,6 +265,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
             )
             attention_mask = batch_data["attention_mask_kl"].to(device)
 
+            # Forward pass with mixed precision training
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=True):
                 outputs_raw = model(inputs)
                 evidence = F.relu(outputs_raw)
@@ -248,6 +277,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
                 loss_kl = kl_loss_fn(evidence, attention_mask.long())
                 loss_combined = loss_dice + lambda_kl * loss_kl
 
+            # Backward pass with accumulation of gradients for stability
             scaler.scale(loss_combined / Config.ACCUMULATION_STEPS).backward()
 
             if (step + 1) % Config.ACCUMULATION_STEPS == 0 or (step + 1) == len(
@@ -277,7 +307,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
 
         scheduler.step()
 
-        # --- Aggregation and Logging (Training) ---
+        # Aggregation and Logging (Training)
         for k in epoch_losses:
             epoch_losses[k] /= len(train_loader)
         if world_size > 1:
@@ -296,6 +326,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
                 f"Epoch {epoch + 1} Train -> Loss: {history['train_loss'][-1]:.4f}, Dice: {history['train_dice'][-1]:.4f}"
             )
 
+        # Validation
         if (epoch + 1) % Config.VALIDATION_INTERVAL == 0:
             model.eval()
             with torch.no_grad():
@@ -308,6 +339,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
                         val_data["image"].to(device),
                         val_data["label"].to(device),
                     )
+                    # Reconstruction of the whole scan with sliding window inference
                     with torch.autocast(device_type="cuda"):
                         val_outputs_raw = sliding_window_inference(
                             val_inputs,
@@ -334,6 +366,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
             dice_metric_val.reset()
             history["val_dice"].append(val_dice)
 
+            # Logging and Saving based on the dice metric
             if is_main_process(rank):
                 print(f"Epoch {epoch + 1} Val -> Dice: {val_dice:.4f}")
                 is_best = val_dice > best_metric
@@ -366,6 +399,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
                 if (epoch + 1) % Config.PLOT_INTERVAL == 0:
                     plot_training_curves(save_dir, history, epoch, Config)
 
+            # Early stopping if we see no improvement
             patience_tensor = torch.tensor(patience_counter, device=device)
             if world_size > 1:
                 dist.broadcast(patience_tensor, src=0)
@@ -386,7 +420,7 @@ def train_fold(model, device, rank, world_size, local_rank, loaders, resume_path
 def main():
     args = parse_args()
 
-    # --- Update Config from args ---
+    # Update Config from args
     Config.MAX_EPOCHS = args.epochs
     Config.DATA_DIR = args.data_dir
     Config.SAVE_DIR = args.save_dir
@@ -448,6 +482,7 @@ def main():
         Config,
     )
 
+    # Model and parameters
     model = SegResNetDS(
         spatial_dims=3,
         init_filters=32,

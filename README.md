@@ -1,10 +1,10 @@
 # Meningioma Segmentation Project
 
-This repository contains the code for training, fine-tuning, and running inference with a meningioma segmentation model.
+This repository contains the code for training, fine-tuning, and running inference with a meningioma segmentation model, with an ensemble of SegResNet architecture from MONAI.
 
 ## Code Structure
 
--   `common/`: Shared utilities, including model definition (`SegResNetDS`), distributed setup, and image processing helpers.
+-   `common/`: Shared utility files: distributed setup and image processing helpers.
 -   `preprocessing/`: Contains the main script for reorienting, cropping, and resampling NIfTI files to a standard space.
 -   `training/`: Includes scripts for model training (`training.py`) and fine-tuning (`finetuning.py`). The main training script supports both single-model and ensemble training modes.
 -   `inference/`: Provides scripts for running inference on a single image (`inference.py`) or a batch of images (`multi_inference.py`), with options for uncertainty decomposition.
@@ -15,7 +15,7 @@ This repository contains the code for training, fine-tuning, and running inferen
 The ensemble consists of 5 models, each trained on a different fold of the data with a unique set of hyperparameters to encourage diversity.
 
 ### Core Hyperparameters
--   **Learning Rate**: `1e-4` (folds 0, 1, 2), `2e-5` (folds 3, 4)
+-   **Learning Rate**: `2e-5` (folds 0, 1, 2, 4), `1e-5` (fold 3)
 -   **Weight Decay**: `5e-4` (all folds)
 -   **Optimizer**: AdamW
 -   **Epochs**: 1000

@@ -5,9 +5,15 @@ import torch.nn.functional as F
 import numpy as np
 import torch.distributed as dist
 
-# --- Distributed Setup ---
+# Distributed Setup 
 def setup_distributed(backend='nccl'):
-    """Initializes the distributed process group."""
+    """Initializes the distributed process group
+
+    Returns:
+        rank: int, rank of the process in the distributed training
+        world_size: int, total number of processes in the distributed training
+        local_rank: int, rank of the process on the current node, helps for an error message
+    """
     rank = int(os.environ.get("RANK", "0"))
     world_size = int(os.environ.get("WORLD_SIZE", "1"))
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
@@ -26,7 +32,7 @@ def cleanup_distributed():
         dist.destroy_process_group()
 
 def is_main_process(rank):
-    """Checks if the current process is the main process (rank 0)."""
+    """Checks if the current process is the main process (rank 0) for printing purposes mainly."""
     return rank == 0
 
 
@@ -51,7 +57,7 @@ def calculate_uncertainty_decomposition(evidences_list, target_class=1):
     stacked_evidences = torch.stack(evidences_list) # Shape: [M, B, C, H, W, D]
     num_models = stacked_evidences.shape[0]
 
-    # --- Calculations are done in float32 for stability ---
+    # Calculations are done in float32 for stability 
     stacked_evidences = stacked_evidences.float()
     
     # Calculate alpha and S for all models at once
@@ -61,25 +67,22 @@ def calculate_uncertainty_decomposition(evidences_list, target_class=1):
     # Calculate p_hat (expected probability) for each model
     p_hats = alpha / S  # Shape: [M, B, C, H, W, D]
 
-    # --- Aleatoric Uncertainty ---
-    # Variance of the predictive distribution for each model
+    # Aleatoric Uncertainty 
     # Var(p|alpha) = [alpha * (S - alpha)] / [S^2 * (S + 1)]
     variances = (alpha * (S - alpha)) / (S.pow(2) * (S + 1)) # Shape: [M, B, C, H, W, D]
-    
-    # Select the variance for the target class
     variances_target_class = variances[:, :, target_class, ...].unsqueeze(2) # Shape: [M, B, 1, H, W, D]
     
     # Aleatoric uncertainty is the mean of these variances across models
     u_alea = torch.mean(variances_target_class, dim=0) # Shape: [B, 1, H, W, D]
 
-    # --- Epistemic Uncertainty ---
+    # Epistemic Uncertainty 
     # Mean predictions for the target class from each model
     p_hats_target_class = p_hats[:, :, target_class, ...].unsqueeze(2) # Shape: [M, B, 1, H, W, D]
     
     # Epistemic uncertainty is the variance of these mean predictions across models
     u_epi = torch.var(p_hats_target_class, dim=0, unbiased=False) # Shape: [B, 1, H, W, D]
 
-    # --- Total Uncertainty & Mean Prediction ---
+    # Total Uncertainty & Mean Prediction 
     u_total = u_alea + u_epi
     
     # The ensemble's mean prediction for the target class

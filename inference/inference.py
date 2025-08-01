@@ -39,9 +39,12 @@ from inference.utils_inference import (
     plot_uncertainty_decomposition
 )
 
-# --- Configuration ---
+#Configuration 
+# Target spacing for the input image, the models were trained on 0.5,0.5,1.2 spacing
 TARGET_SPACING = np.array([0.5, 0.5, 1.2])
+# Image interpolation order for the input image, 3 is cubic spline
 IMAGE_INTERPOLATION_ORDER = 3
+# ROI size for the input image, the models were trained on 296,296,128
 ROI_SIZE = [296, 296, 128]
 
 def main():
@@ -76,6 +79,12 @@ def main():
         "--decomp",
         action="store_true",
         help="If specified, save a PNG of the uncertainty decomposition.",
+    )
+    parser.add_argument(
+        "--gamma",
+        type=float,
+        default=0.95,
+        help="Credible interval width for Bayesian segmentation.",
     )
     args = parser.parse_args()
 
@@ -130,6 +139,7 @@ def main():
     if not model_paths:
         raise FileNotFoundError(f"No models found in {args.models_dir}")
 
+    # Load the models
     models = []
     for model_path in model_paths:
         model = SegResNetDS(
@@ -152,7 +162,7 @@ def main():
         )
         model.eval()
         models.append(model)
-    print(f"--- Loaded {len(models)} models. ---")
+    print(f"Loaded {len(models)} models.")
 
     print("Running inference...")
     with torch.no_grad():
@@ -169,12 +179,12 @@ def main():
                         inputs, ROI_SIZE, 1, model, overlap=0.5, mode="gaussian"
                     )
                 )
-                all_outputs.append(output) # Keep on GPU
+                all_outputs.append(output) 
 
             all_alphas = [ev + 1.0 for ev in all_outputs]
 
             seg_core, seg_mean, seg_expanded = get_bayesian_segmentations_from_bma(
-                all_alphas, 0.95, device
+                all_alphas, args.gamma, device
             )
             seg_map = {
                 "high": seg_core.cpu().numpy().astype(np.uint8),
@@ -187,13 +197,13 @@ def main():
                 "low": "segmentation_th-low",
                 "high": "segmentation_th-high",
             }
-            # Less verbose saving loop
+            #Save and resample the segmentation maps to the original image space
             for label, seg_arr in seg_map.items():
                 filename = label_to_filename[label]
                 out_path = os.path.join(out_dir, f"{filename}.nii.gz")
                 resample_and_save(seg_arr, original_file_path, output_affine, out_path)
 
-            # --- Uncertainty Decomposition Plotting ---
+            # Optional plotting of the uncertainty decomposition
             if args.decomp:
                 unc_maps = calculate_uncertainty_decomposition(all_alphas)
                 plot_output_path = os.path.join(out_dir, "uncertainty_decomposition.png")

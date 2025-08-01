@@ -39,16 +39,18 @@ from inference.utils_inference import (
     get_bayesian_segmentations_from_bma,
     resample_and_save,
     calculate_uncertainty_decomposition,
-    plot_uncertainty_decomposition
+    plot_uncertainty_decomposition,
 )
 
-# --- Configuration ---
+# Configuration
+# Target spacing for the input image, the models were trained on 0.5,0.5,1.2 spacing
 TARGET_SPACING = np.array([0.5, 0.5, 1.2])
+# Image interpolation order for the input image, 3 is cubic spline
 IMAGE_INTERPOLATION_ORDER = 3
+# ROI size for the input image, the models were trained on 296,296,128
 ROI_SIZE = [296, 296, 128]
 
 
-# --- Main Pipeline ---
 def run_distributed_pipeline(
     data_rows,
     models_dir,
@@ -60,23 +62,30 @@ def run_distributed_pipeline(
     num_workers,
     decomp,
 ):
-    """Main function to run the distributed preprocessing and inference pipeline."""
+    """Main function to run the distributed preprocessing and inference pipeline.
+    Args:
+        data_rows: list of dicts, each containing an image, accession, out_dir and original_image
+        models_dir: str, path to the models directory
+        rank: int, rank of the process
+        world_size: int, total number of processes
+        local_rank: int, rank of the process on the current node, helps for an error message
+        gamma: float, confidence level for the confidence interval
+        save_full_output: bool, if specified, save intermediate .npz output files
+        num_workers: int, number of CPU workers for preprocessing
+        decomp: bool, if specified, save a PNG of the uncertainty decomposition for each case
+    """
     if is_main_process(rank):
-        print("--- Distributed Ensemble Inference Pipeline ---")
+        print(" Distributed Ensemble Inference Pipeline")
 
     device = torch.device(f"cuda:{local_rank}")
-    if is_main_process(rank):
-        print(f"[Rank {rank}] Using device: {device}")
 
-    # Step 1: Preprocess all files to disk (only on main process)
+    # Preprocess all files to disk (only on main process)
     if is_main_process(rank):
         print("\n1. Preprocessing images to disk (multiprocessed).")
         tasks = []
         for row in data_rows:
-            # Define a unique path for the preprocessed file inside the case's output folder
             preproc_path = os.path.join(row["out_dir"], "T1post_preprocessed.nii.gz")
             if not os.path.exists(preproc_path):
-                # Arguments for starmap must be in a tuple
                 tasks.append(
                     (
                         row["image"],
@@ -90,7 +99,6 @@ def run_distributed_pipeline(
 
         if tasks:
             print(f"{len(tasks)} images need preprocessing.")
-            # Use starmap which handles multiple arguments directly
             with Pool(processes=num_workers) as pool:
                 results = list(
                     tqdm(
@@ -102,7 +110,7 @@ def run_distributed_pipeline(
             failed_count = sum(1 for r in results if r is None)
             if failed_count > 0:
                 print(
-                    f"\n--- CRITICAL: {failed_count} images failed preprocessing. Aborting. ---",
+                    f"\n-{failed_count} images failed preprocessing. Aborting.",
                     file=sys.stderr,
                 )
                 sys.exit(1)
@@ -118,14 +126,16 @@ def run_distributed_pipeline(
     for row in data_rows:
         preproc_path = os.path.join(row["out_dir"], "T1post_preprocessed.nii.gz")
         if not os.path.exists(preproc_path):
-            raise FileNotFoundError(f"[Rank {rank}] Preprocessed file missing after sync: {preproc_path}. This indicates a failure on the main process.")
+            raise FileNotFoundError(
+                f"[Rank {rank}] Preprocessed file missing after sync: {preproc_path}. This indicates a failure on the main process."
+            )
 
         data_dicts.append(
             {
-                "image": preproc_path,  # Dataloader loads the preprocessed file
+                "image": preproc_path,
                 "original_image": row["image"],  # Keep for resampling back
                 "accession": row["accession"],
-                "out_dir": row["out_dir"],  # The final output dir for segmentations
+                "out_dir": row["out_dir"],
             }
         )
 
@@ -199,7 +209,6 @@ def run_distributed_pipeline(
             position=rank,
             disable=not is_main_process(rank),
         ):
-            
             inputs = batch["image"].to(device)
             output_affine = inputs.meta["affine"][0].cpu().numpy()
             original_file_path = batch["original_image"][0]
@@ -228,19 +237,21 @@ def run_distributed_pipeline(
                 "low": seg_expanded.cpu().numpy().astype(np.uint8),
             }
 
-            # Less verbose saving loop
+            # Save and resample the segmentation maps to the original image space
             for label, seg_arr in seg_map.items():
                 out_path = os.path.join(out_dir, f"segmentation_th-{label}.nii.gz")
                 resample_and_save(seg_arr, original_file_path, output_affine, out_path)
-                
-                # --- Uncertainty Decomposition Plotting ---
+
+                # Optional uncertainty Decomposition Plotting
                 if decomp:
                     unc_maps = calculate_uncertainty_decomposition(all_alphas)
-                    plot_output_path = os.path.join(out_dir, f"{accession}_uncertainty.png")
+                    plot_output_path = os.path.join(
+                        out_dir, f"{accession}_uncertainty.png"
+                    )
                     plot_uncertainty_decomposition(
                         inputs.squeeze(0).squeeze(0), unc_maps, plot_output_path
                     )
-                
+                # Optional saving of the full output, with the evidences for each model (time and memory intensive)
                 if save_full_output:
                     evidences_to_save = {
                         f"model_{i}": ev.squeeze(0).cpu().numpy()
@@ -254,7 +265,7 @@ def run_distributed_pipeline(
     if world_size > 1:
         dist.barrier(device_ids=[local_rank])
     if is_main_process(rank):
-        print(f"\n--- Pipeline complete. ---")
+        print(f"\n Pipeline complete.")
 
 
 def main():
@@ -337,7 +348,7 @@ def main():
         args.gamma,
         args.save_full_output,
         args.num_workers,
-        args.decomp
+        args.decomp,
     )
 
     cleanup_distributed()
