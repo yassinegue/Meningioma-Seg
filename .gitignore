@@ -11,3 +11,11 @@
 *.tif
 models/
 mock_*/
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
