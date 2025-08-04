@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import scipy.ndimage
 from sklearn.model_selection import KFold
 
-import torch.distributed as dist
+
 from torch.utils.data.distributed import DistributedSampler
 import torch.nn as nn
 import torch.nn.functional as F

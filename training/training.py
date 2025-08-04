@@ -1,6 +1,4 @@
 import os
-import sys
-import time
 import argparse
 import torch
 import numpy as np
@@ -11,26 +9,7 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
 
 # MONAI imports
-from monai.data import Dataset, DataLoader, decollate_batch
-from monai.transforms import (
-    Compose,
-    LoadImaged,
-    EnsureChannelFirstd,
-    EnsureTyped,
-    Orientationd,
-    ScaleIntensityd,
-    SpatialPadD,
-    RandSpatialCropd,
-    RandFlipd,
-    RandRotated,
-    RandZoomd,
-    RandScaleIntensityd,
-    RandShiftIntensityd,
-    RandGaussianNoised,
-    RandGaussianSmoothd,
-    RandAdjustContrastd,
-    MapTransform,
-)
+from monai.data import decollate_batch
 from monai.networks.nets import SegResNetDS
 from monai.metrics import DiceMetric
 from monai.inferers import sliding_window_inference
@@ -43,7 +22,6 @@ from training.utils_training import (
     create_dataloaders,
     plot_training_curves,
     save_checkpoint,
-    CreateAttentionMaskForKLd,
     EDL_DiceLoss,
     EDL_KLDivLoss,
 )

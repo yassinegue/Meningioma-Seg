@@ -8,7 +8,7 @@ import argparse
 import torch
 from monai.transforms import Orientationd
 from monai.data import MetaTensor
-import sys
+
 
 # --- Configuration ---
 DEFAULT_IMAGE_BASE_DIR = "/working/rauschecker1/yguennoun/git_folder/mock_data"

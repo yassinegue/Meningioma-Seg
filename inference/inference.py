@@ -3,34 +3,18 @@ import sys
 import glob
 import argparse
 import numpy as np
-import nibabel as nib
-from scipy.ndimage import zoom, find_objects
-from scipy.stats import beta
-import warnings
 import torch
 import torch.nn.functional as F
-from tqdm import tqdm
 import shutil
-from nibabel import processing as nib_processing
 
 # MONAI imports
 from monai.data import Dataset, DataLoader
-from monai.transforms import (
-    Compose,
-    LoadImaged,
-    EnsureChannelFirstd,
-    EnsureTyped,
-    Orientationd,
-    ScaleIntensityd,
-    SpatialPadD,
-)
 from monai.networks.nets import SegResNetDS
 from monai.inferers import sliding_window_inference
 
 # Import the refactored processing function
 from preprocessing.preprocessing import process_file
 # Import common and inference-specific utils
-from common.utils import setup_distributed, cleanup_distributed, is_main_process
 from inference.utils_inference import (
     get_preprocessed_transforms,
     get_bayesian_segmentations_from_bma,

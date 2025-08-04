@@ -8,8 +8,7 @@ import torch
 import torch.nn.functional as F
 from tqdm import tqdm
 from multiprocessing import Pool
-import shutil
-from nibabel import processing as nib_processing
+
 
 # Distributed Training Imports
 import torch.distributed as dist
@@ -17,15 +16,6 @@ from torch.utils.data.distributed import DistributedSampler
 
 # MONAI imports
 from monai.data import Dataset, DataLoader
-from monai.transforms import (
-    Compose,
-    LoadImaged,
-    EnsureChannelFirstd,
-    EnsureTyped,
-    Orientationd,
-    ScaleIntensityd,
-    SpatialPadD,
-)
 from monai.networks.nets import SegResNetDS
 from monai.inferers import sliding_window_inference
 

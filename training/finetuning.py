@@ -12,7 +12,7 @@ import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.optim.lr_scheduler import CosineAnnealingLR
 
-from monai.data import DataLoader, decollate_batch
+from monai.data import decollate_batch
 from monai.networks.nets import SegResNetDS
 from monai.metrics import DiceMetric
 from monai.inferers import sliding_window_inference
