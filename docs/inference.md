@@ -2,6 +2,10 @@
 
 This project provides two scripts for running inference: `inference.py` for single files and `multi_inference.py` for batch processing.
 
+## Performance
+
+Processing time is approximately **1 minute 30 seconds per T1-post scan** when using 4 CPU workers for data loading and preprocessing.
+
 ## Single-File Inference
 
 Use `inference.py` to process a single T1-post NIfTI file.
@@ -44,4 +48,4 @@ output_directory/
 ---
 **Optional Arguments:**
 -   `--decomp`: Generate a PNG plot of uncertainty decomposition.
--   `--num_workers <N>`: Set the number of CPU workers for data loading/preprocessing. 
+-   `--num_workers <N>`: Set the number of CPU workers for data loading/preprocessing.
