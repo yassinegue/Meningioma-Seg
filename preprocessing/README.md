@@ -7,7 +7,7 @@ The `preprocessing.py` script handles the initial preparation of NIfTI files, ma
 The script performs the following steps on each input image:
 1.  **Reorientation:** Orients the image to RAS (Right-Anterior-Superior) coordinate system.
 2.  **Cropping:** Finds the bounding box of the brain and crops the image to that region to remove empty space.
-3.  **Resampling:** Resamples the cropped image to a target voxel spacing of `[0.5, 0.5, 1.2]` mm.
+3.  **Resampling:** Resamples the cropped image to a target voxel spacing of the median value of the dataset.
 
 This script is not typically run directly but is called by the inference and training pipelines. However, it can be executed standalone for preprocessing a dataset before training
 
