@@ -26,10 +26,7 @@ From: nvidia/cuda:12.1.1-devel-ubuntu22.04
     # Make python3.12 the default
     update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 1
 
-    # Create app directory, which will be our working directory
-    mkdir -p /app
-    
-    # Install Python dependencies. requirements.txt will be copied to /app/
+    # Install Python dependencies from the copied requirements file
     python3 -m pip install --no-cache-dir -r /app/requirements.txt
 
     # Clean up APT cache
@@ -37,40 +34,9 @@ From: nvidia/cuda:12.1.1-devel-ubuntu22.04
     rm -rf /var/lib/apt/lists/*
 
 %runscript
-    #!/bin/bash
-    set -e
-
-    # ALWAYS run from the app directory so python can find modules
-    cd /app
-
-    # --- Script Selection Logic ---
-    MODE=""
-    for arg in "$@"; do
-        if [[ "$arg" == --input_file* ]]; then
-            MODE="single"
-            break
-        elif [[ "$arg" == --input_dir* ]]; then
-            MODE="batch"
-            break
-        fi
-    done
-    # --- Execution ---
-    if [ "$MODE" == "single" ]; then
-        exec python3 -m inference.inference --models_dir /app/models "$@"
-
-    elif [ "$MODE" == "batch" ]; then
-        NGPUS=${NGPUS:-1}
-        if [ "$NGPUS" -gt 1 ]; then
-            PORT=$(( ((RANDOM<<15)|RANDOM) % 49152 + 10000 ))
-            exec torchrun --nproc_per_node=${NGPUS} --master_port=${PORT} -m inference.multi_inference --models_dir /app/models "$@"
-        else
-            exec python3 -m inference.multi_inference --models_dir /app/models "$@"
-        fi
-    fi
+    exec python3 /app/inference_retrospective.py "$@"
 
 %files
-    requirements.txt           /app/
-    models/                    /app/
-    inference/                 /app/
-    preprocessing/             /app/
-    common/                    /app/
+    requirements.txt           /app/requirements.txt
+    models/                    /app/models/
+    inference_retrospective.py /app/inference_retrospective.py
