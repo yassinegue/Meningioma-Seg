@@ -248,17 +248,24 @@ def main():
                 "high": "segmentation_th-high",
             }
             for label, seg_arr in seg_map.items():
-                seg_preproc_nib = nib.Nifti1Image(seg_arr, output_affine)
-                seg_orig_nib = nib_processing.resample_from_to(
+                # Create a NIfTI object for the segmentation in preprocessed space
+                seg_preproc_nib = nib.Nifti1Image(seg_arr.astype(np.uint8), output_affine)
+
+                # Resample to the original image's space using nearest neighbor interpolation
+                resampled_seg_nib = nib_processing.resample_from_to(
                     seg_preproc_nib, orig_ref_nib, order=0
                 )
-                seg_uint8 = seg_orig_nib.get_fdata().astype(np.uint8)
-                seg_orig_nib = nib.Nifti1Image(
-                    seg_uint8, seg_orig_nib.affine, header=seg_orig_nib.header
+
+                # The resampled image already has the correct affine and header.
+                # We just need to ensure the data type is set correctly in the final saved file.
+                final_seg_data = resampled_seg_nib.get_fdata().astype(np.uint8)
+                final_seg_nib = nib.Nifti1Image(
+                    final_seg_data, resampled_seg_nib.affine, header=resampled_seg_nib.header
                 )
+                
                 filename = label_to_filename[label]
                 out_path = os.path.join(out_dir, f"{filename}.nii.gz")
-                nib.save(seg_orig_nib, out_path)
+                nib.save(final_seg_nib, out_path)
 
     # Clean up temporary preprocessed file
     if os.path.exists(preproc_path):
