@@ -38,7 +38,8 @@ This workflow allows you to segment a single NIfTI file or a directory of files 
 python3 -m inference.inference \
     --input_file /path/to/your_scan.nii.gz \
     --output_dir /path/to/your_outputs \
-    --models_dir /path/to/your/models
+    --models_dir /path/to/your/models \
+    [--save-full-output]
 ```
 
 **Command for a batch of files:**
@@ -46,8 +47,11 @@ python3 -m inference.inference \
 torchrun --nproc_per_node=2 -m inference.multi_inference \
     --input_dir /path/to/input_directory \
     --output_dir /path/to/output_directory \
-    --models_dir /path/to/your/models
+    --models_dir /path/to/your/models \
+    [--save-full-output]
 ```
+
+When `--save-full-output` is provided, the pipeline also saves an `evidences.npz` file per case containing the raw evidence maps from each ensemble model (this is time- and memory-intensive).
 
 For more details, see the [`inference/`](./inference/) directory.
 

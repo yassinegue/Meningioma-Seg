@@ -23,6 +23,8 @@ python3 -m inference.inference \
 -   `segmentation_th-mean.nii.gz`
 -   `segmentation_th-high.nii.gz`
 
+If you pass `--save-full-output`, an additional `evidences.npz` file is saved containing the raw evidence maps from each ensemble model (time- and memory-intensive).
+
 ## Batch Inference (Multi-GPU)
 
 Use `multi_inference.py` to process a directory of T1-post NIfTI files. It supports distributed execution via `torchrun`.
@@ -45,7 +47,10 @@ output_directory/
 │   └── ...
 ```
 
+If you pass `--save-full-output`, each case directory will also include an `evidences.npz` file with the raw evidence maps from each ensemble model (time- and memory-intensive).
+
 ---
 **Optional Arguments:**
+-   `--save-full-output`: Save intermediate `.npz` files with raw evidence maps for each model.
 -   `--decomp`: Generate a PNG plot of uncertainty decomposition.
 -   `--num_workers <N>`: Set the number of CPU workers for data loading/preprocessing.

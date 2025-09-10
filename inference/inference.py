@@ -70,6 +70,12 @@ def main():
         default=0.95,
         help="Credible interval width for Bayesian segmentation.",
     )
+    parser.add_argument(
+        "--save-full-output",
+        action="store_true",
+        help="If specified, saves the raw evidence maps from each model to a compressed .npz file.",
+    )
+
     args = parser.parse_args()
 
     t1post_path = args.input_file
@@ -194,6 +200,9 @@ def main():
                 plot_uncertainty_decomposition(
                     inputs.squeeze(0).squeeze(0), unc_maps, plot_output_path
                 )
+            if args.save_full_output:
+                evidences_to_save = {f'model_{i}': ev.cpu().squeeze(0).numpy() for i, ev in enumerate(all_outputs)}
+                np.savez_compressed(os.path.join(out_dir, "evidences.npz"), **evidences_to_save)
 
 
     # Clean up temporary preprocessed file

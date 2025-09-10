@@ -16,11 +16,11 @@ This script is not typically run directly but is called by the inference and tra
 **Command:**
 ```bash
 python3 -m preprocessing.preprocessing \
-    --input_dir /path/to/raw_data \
-    --output_dir /path/to/preprocessed_data \
-    --num_workers <N>
+    --images_dir /path/to/raw_data \
+    --output_base /path/to/preprocessed_data \
+    [--labels_dir /path/to/labels]
 ```
 
--   `--input_dir`: Directory containing the raw NIfTI files.
--   `--output_dir`: Directory where the preprocessed NIfTI files will be saved.
--   `--num_workers`: Number of CPU cores to use for parallel processing. 
+-   `--images_dir`: Directory containing the raw *_T1post.nii.gz files.
+-   `--output_base`: Base directory where the preprocessed images will be saved. The script will create subdirectories `images/` and `labels/` under this path.
+-   `--labels_dir` (optional): Directory containing *_GT.nii.gz files for preprocessing corresponding labels.
